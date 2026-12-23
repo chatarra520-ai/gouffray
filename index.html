@@ -21,13 +21,9 @@
         }
 
         .boton {
-
-            /* Alinea todo a la derecha */
-            text-align: right;
             display: inline-block;
-            width: auto;
-            max-width: max-content;
             padding: 5px 10px;
+            margin-bottom: 16px;
             background: #90E303;
             color: #1e1e1e;
             text-decoration: none;
@@ -36,27 +32,7 @@
         }
 
         .boton:hover {
-            background: #90E303;
-            opacity: 0.2;
-        }
-
-        /*  //////////////////////////////////////////////   */
-
-        .btnMoil {
-            padding: 20px 0 0 0;
-            text-decoration: none;
-
-        }
-
-        .btnMoil:visited {
-            color: #ddedc3;
-        }
-
-        /*  //////////////////////////////////////////////   */
-
-        /* Escritorio: PDF dibujado, sin visor */
-        #escritorio .boton {
-            margin-bottom: 16px;
+            opacity: 0.8;
         }
 
         #paginas {
@@ -74,32 +50,30 @@
         }
 
         #estado {
-            color: #555;
+            color: #ccc;
+            margin-bottom: 16px;
         }
 
-        /* Móvil: solo el aviso, centrado en la pantalla */
-        #movil {
+        /* Texto que solo aparece en móvil */
+        #texto {
             display: none;
-            min-height: calc(100vh - 32px);
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
             max-width: 480px;
             margin: 0 auto;
-        }
-
-        #movil p {
             line-height: 1.5;
-            margin: 0 0 14px;
         }
 
         @media (max-width: 768px) {
-            #escritorio {
+            .imprimir {
                 display: none;
             }
 
-            #movil {
-                display: flex;
+            .boton {
+                font-size: 16px;
+                padding: 12px 20px;
+            }
+
+            #texto {
+                display: block;
             }
         }
     </style>
@@ -107,42 +81,23 @@
 
 <body>
 
+    <a class="boton descarga" href="gouffray.pdf" download="gouffray.pdf">Descargar PDF</a>
+    <a class="boton imprimir" href="gouffray.pdf" target="_blank">Imprimir</a>
 
-    <!-- ESCRITORIO -->
-    <div id="escritorio">
-        <a class="boton descarga" href="gouffray.pdf" download="gouffray.pdf">
-            Descargar PDF
-        </a>
+    <div id="estado">Cargando documento...</div>
+    <div id="paginas"></div>
 
-        <a class="boton imprimir" href="gouffray.pdf" target="_blank">
-            Imprimir
-        </a>
-
-
-
-
-        <div id="estado">Cargando documento...</div>
-        <div id="paginas"></div>
-    </div>
-
-    <!-- MÓVIL -->
-    <div id="movil">
-        <p>El documento es tamaño carta. Para leerlo sin malabares le recomiendo abrirloen tableta o un computador.</p>
-        <p>Si lo prefieres, puedes descargarlo con un clic aquí:</p>
-        <p><a class="boton descarga" href="gouffray.pdf" download="gouffray.pdf">Descargar PDF</a></p>
-        <p> No te importa hacer un poquito de zoom? Entonces, haz clic aquí. </a></p>
-        <p><a class="boton descarga" href="movil.html">Ver acá</a></p>
-    </div>
+    <p id="texto">El documento es tamaño carta. Para leerlo sin malabares le recomiendo abrirloen tableta o un
+        computador o descargalo</p>
 
     <script>
-        var esMovil = window.matchMedia("(max-width: 768px)").matches;
-
         // Descarga: intenta forzar la descarga para que no se abra el visor
         document.querySelectorAll(".descarga").forEach(function (el) {
             el.addEventListener("click", async function (e) {
                 e.preventDefault();
                 try {
                     var r = await fetch("gouffray.pdf");
+                    if (!r.ok) throw new Error(r.status);
                     var b = await r.blob();
                     var u = URL.createObjectURL(b);
                     var a = document.createElement("a");
@@ -155,43 +110,48 @@
             });
         });
 
-        // Solo en escritorio se carga PDF.js y se dibuja el PDF
-        if (!esMovil) {
-            var s = document.createElement("script");
-            s.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
-            s.onload = function () {
-                var cont = document.getElementById("paginas");
-                var estado = document.getElementById("estado");
-                pdfjsLib.GlobalWorkerOptions.workerSrc =
-                    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+        // PDF.js dibuja el PDF en móvil y en escritorio
+        var estado = document.getElementById("estado");
+        var s = document.createElement("script");
+        s.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+        s.onerror = function () {
+            estado.textContent = "No se pudo cargar el visor. Revisa tu conexión.";
+        };
+        s.onload = function () {
+            var cont = document.getElementById("paginas");
+            pdfjsLib.GlobalWorkerOptions.workerSrc =
+                "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
-                pdfjsLib.getDocument("gouffray.pdf").promise.then(async function (pdf) {
-                    estado.remove();
-                    for (var n = 1; n <= pdf.numPages; n++) {
-                        var page = await pdf.getPage(n);
-                        var base = page.getViewport({ scale: 1 });
-                        var escala = (cont.clientWidth / base.width) * Math.min(window.devicePixelRatio || 1, 2);
-                        var vp = page.getViewport({ scale: escala });
-                        var canvas = document.createElement("canvas");
-                        canvas.width = vp.width;
-                        canvas.height = vp.height;
-                        cont.appendChild(canvas);
-                        await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
-                    }
-                }).catch(function () {
-                    estado.textContent = "No se pudo cargar el PDF. Revisa que gouffray.pdf esté en la misma carpeta.";
-                });
-            };
-            document.head.appendChild(s);
-        }
+            // isEvalSupported: false evita que un PDF malicioso ejecute código en esta versión
+            pdfjsLib.getDocument({ url: "gouffray.pdf", isEvalSupported: false }).promise.then(async function (pdf) {
+                estado.remove();
+                var esMovil = window.matchMedia("(max-width: 768px)").matches;
+                var dpr = Math.min(window.devicePixelRatio || 1, 2);
+                // En móvil se dibuja con más resolución para que aguante el zoom
+                var densidad = esMovil ? Math.max(dpr * 1.5, 2) : dpr;
 
-        // Botón imprimir
+                for (var n = 1; n <= pdf.numPages; n++) {
+                    var page = await pdf.getPage(n);
+                    var base = page.getViewport({ scale: 1 });
+                    var vp = page.getViewport({ scale: (cont.clientWidth / base.width) * densidad });
+                    var canvas = document.createElement("canvas");
+                    canvas.width = vp.width;
+                    canvas.height = vp.height;
+                    cont.appendChild(canvas);
+                    await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+                }
+            }).catch(function () {
+                estado.textContent = "No se pudo cargar el PDF. Revisa que gouffray.pdf esté en la misma carpeta.";
+                document.body.insertBefore(estado, cont);
+            });
+        };
+        document.head.appendChild(s);
+
+        // Botón imprimir (solo escritorio)
         document.querySelectorAll(".imprimir").forEach(function (el) {
             el.addEventListener("click", function (e) {
                 e.preventDefault();
-
                 var ventana = window.open("gouffray.pdf", "_blank");
-
                 if (ventana) {
                     ventana.onload = function () {
                         ventana.print();
